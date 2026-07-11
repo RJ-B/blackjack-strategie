@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blackjack – trenažér základní strategie</title>
+<style>
+  :root {
+    --felt-1: #1e6b45;
+    --felt-2: #0d3d26;
+    --leather: #3a2417;
+    --leather-2: #5a3a24;
+    --gold: #c9a227;
+    --gold-light: #e6c65a;
+    --card-bg: #f6f0e2;
+    --red: #b7222c;
+    --ink: #1a1a1a;
+    --ok: #2e9e5b;
+    --ok-bg: #143d27;
+    --bad: #c0392b;
+    --bad-bg: #421816;
+    --serif: Georgia, 'Times New Roman', Times, serif;
+    --sans: 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--sans);
+    color: #f3ead2;
+    background: #0a1a12;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 18px;
+  }
+
+  .table {
+    width: 100%;
+    max-width: 720px;
+    border: 14px solid var(--leather);
+    border-radius: 28px;
+    background:
+      radial-gradient(ellipse at 50% 0%, var(--felt-1) 0%, var(--felt-2) 78%);
+    box-shadow:
+      0 0 0 3px var(--leather-2) inset,
+      0 18px 40px rgba(0,0,0,.55);
+    padding: 12px 20px 26px;
+    position: relative;
+  }
+
+  /* --- ohnutý nápis nad stolem --- */
+  .arc {
+    width: 100%;
+    display: block;
+    margin: -2px auto 0;
+  }
+  .arc text {
+    fill: var(--gold);
+    font-family: var(--serif);
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    color: var(--gold);
+    text-align: center;
+    font-size: clamp(22px, 5vw, 30px);
+    margin: 2px 0 2px;
+    text-shadow: 0 2px 4px rgba(0,0,0,.5);
+    letter-spacing: 1px;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 12px;
+    color: #cfe6d6;
+    margin: 0 0 14px;
+    opacity: .85;
+  }
+
+  /* --- pilulky okruhů --- */
+  .modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .pill {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: #f3ead2;
+    background: rgba(0,0,0,.28);
+    border: 1.5px solid rgba(201,162,39,.45);
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .pill:hover { background: rgba(201,162,39,.2); }
+  .pill.active {
+    background: linear-gradient(180deg, var(--gold-light), var(--gold));
+    color: #2a1f05;
+    border-color: var(--gold-light);
+  }
+  .pill:focus-visible, .btn:focus-visible {
+    outline: 3px solid var(--gold-light);
+    outline-offset: 2px;
+  }
+
+  /* --- rozdané karty --- */
+  .zone-label {
+    text-align: center;
+    font-family: var(--serif);
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--gold);
+    opacity: .8;
+    margin: 4px 0 6px;
+  }
+  .cards {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    min-height: 118px;
+    align-items: center;
+  }
+  .card {
+    width: 78px;
+    height: 110px;
+    background: var(--card-bg);
+    border-radius: 9px;
+    box-shadow: 0 5px 12px rgba(0,0,0,.45);
+    position: relative;
+    font-family: var(--serif);
+    color: var(--ink);
+    flex: 0 0 auto;
+  }
+  .card.red { color: var(--red); }
+  .card .corner {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+  }
+  .card .corner span { display: block; font-size: 13px; }
+  .card .tl { top: 7px; left: 8px; }
+  .card .br { bottom: 7px; right: 8px; transform: rotate(180deg); }
+  .card .pip {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 44px;
+  }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #7a1420 0 8px, #5c0f18 8px 16px);
+    border: 3px solid var(--card-bg);
+  }
+
+  .hand-label {
+    text-align: center;
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    margin: 14px 0 4px;
+    min-height: 26px;
+  }
+
+  /* --- zpětná vazba --- */
+  .feedback {
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 42px;
+    margin: 4px auto 12px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    max-width: 460px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .feedback.ok  { background: var(--ok-bg);  color: #a9f0c2; border: 1px solid var(--ok); }
+  .feedback.bad { background: var(--bad-bg); color: #f3b6b0; border: 1px solid var(--bad); }
+  .feedback.idle { color: #bcd; opacity: .6; }
+
+  /* --- tlačítka akcí --- */
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 9px;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .btn {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 14px;
+    padding: 13px 6px;
+    border-radius: 11px;
+    border: 1.5px solid rgba(0,0,0,.35);
+    cursor: pointer;
+    color: #fff;
+    transition: transform .08s, filter .12s, opacity .12s;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.hit    { background: linear-gradient(180deg,#6d6d6d,#4a4a4a); }
+  .btn.stand  { background: linear-gradient(180deg,#2fa564,#1c7a47); }
+  .btn.double { background: linear-gradient(180deg,#3f8fd6,#245f9c); }
+  .btn.split  { background: linear-gradient(180deg,#e0902f,#b96d16); }
+  .btn.hidden { display: none; }
+
+  .next-wrap { text-align: center; margin: 16px 0 4px; }
+  .btn-next {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 15px;
+    padding: 12px 34px;
+    border-radius: 999px;
+    border: 2px solid var(--gold-light);
+    background: linear-gradient(180deg, var(--gold-light), var(--gold));
+    color: #2a1f05;
+    cursor: pointer;
+    transition: filter .12s, opacity .12s, transform .08s;
+  }
+  .btn-next:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-next:active:not(:disabled) { transform: translateY(1px); }
+  .btn-next:disabled { opacity: .35; cursor: not-allowed; }
+  .btn-next:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+  /* --- statistiky --- */
+  .stats {
+    margin: 20px auto 0;
+    padding-top: 14px;
+    border-top: 1px solid rgba(201,162,39,.3);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    text-align: center;
+    max-width: 560px;
+  }
+  .stat .num {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gold-light);
+  }
+  .stat .lbl {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: #cfe6d6;
+    opacity: .8;
+  }
+  .reset-wrap { text-align: center; margin-top: 12px; }
+  .btn-reset {
+    background: none;
+    border: 1px solid rgba(255,255,255,.25);
+    color: #cfe6d6;
+    font-size: 12px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .btn-reset:hover { background: rgba(255,255,255,.08); }
+  .btn-reset:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+
+  @media (max-width: 480px) {
+    .actions { grid-template-columns: repeat(2, 1fr); }
+    .card { width: 66px; height: 94px; }
+    .card .pip { font-size: 38px; }
+    .stats { grid-template-columns: repeat(3, 1fr); row-gap: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <main class="table" role="main">
+    <svg class="arc" viewBox="0 0 600 74" aria-hidden="true">
+      <path id="arcPath" d="M 22 70 Q 300 8 578 70" fill="none"/>
+      <text text-anchor="middle">
+        <textPath href="#arcPath" startOffset="50%">
+          DEALER STOJÍ NA VŠECH 17 · DAS POVOLEN · BEZ SURRENDERU
+        </textPath>
+      </text>
+    </svg>
+
+    <h1>Blackjack – trenažér</h1>
+    <p class="subtitle">Základní strategie · 4–8 balíčků · S17 · DAS · bez surrenderu</p>
+
+    <div class="modes" role="tablist" aria-label="Okruh procvičování">
+      <button class="pill active" data-mode="all"  role="tab" aria-selected="true">Vše</button>
+      <button class="pill" data-mode="hard" role="tab" aria-selected="false">Tvrdé ruce</button>
+      <button class="pill" data-mode="soft" role="tab" aria-selected="false">Měkké ruce</button>
+      <button class="pill" data-mode="pair" role="tab" aria-selected="false">Páry</button>
+    </div>
+
+    <div class="zone-label">Dealer</div>
+    <div class="cards" id="dealerCards"></div>
+
+    <div class="zone-label" style="margin-top:10px">Ty</div>
+    <div class="cards" id="playerCards"></div>
+
+    <div class="hand-label" id="handLabel"></div>
+
+    <div class="feedback idle" id="feedback" aria-live="polite">Zvol akci podle základní strategie.</div>
+
+    <div class="actions">
+      <button class="btn hit"    data-act="H" aria-label="Ber kartu">Ber kartu</button>
+      <button class="btn stand"  data-act="S" aria-label="Stůj">Stůj</button>
+      <button class="btn double" data-act="D" aria-label="Double">Double</button>
+      <button class="btn split"  data-act="P" aria-label="Split">Split</button>
+    </div>
+
+    <div class="next-wrap">
+      <button class="btn-next" id="nextBtn" disabled>Další ruka →</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="sCorrect">0</div><div class="lbl">Správně</div></div>
+      <div class="stat"><div class="num" id="sTotal">0</div><div class="lbl">Celkem</div></div>
+      <div class="stat"><div class="num" id="sPct">–</div><div class="lbl">Úspěšnost</div></div>
+      <div class="stat"><div class="num" id="sStreak">0</div><div class="lbl">Série</div></div>
+      <div class="stat"><div class="num" id="sBest">0</div><div class="lbl">Nejlepší</div></div>
+    </div>
+    <div class="reset-wrap">
+      <button class="btn-reset" id="resetBtn">Vynulovat skóre</button>
+    </div>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- strategické tabulky (sloupce: 2,3,4,5,6,7,8,9,10,A) ----
+  var HARD = {
+    17:'SSSSSSSSSS',16:'SSSSSHHHHH',15:'SSSSSHHHHH',14:'SSSSSHHHHH',13:'SSSSSHHHHH',
+    12:'HHSSSHHHHH',11:'DDDDDDDDDH',10:'DDDDDDDDHH',9:'HDDDDHHHHH',
+    8:'HHHHHHHHHH',7:'HHHHHHHHHH',6:'HHHHHHHHHH',5:'HHHHHHHHHH'
+  };
+  var SOFT = {
+    20:'SSSSSSSSSS',19:'SSSSSSSSSS',18:'DDDDDSSHHH',17:'HDDDDHHHHH',
+    16:'HHDDDHHHHH',15:'HHDDDHHHHH',14:'HHHDDHHHHH',13:'HHHDDHHHHH'
+  };
+  var SPLIT = {
+    'A':'PPPPPPPPPP','10':'SSSSSSSSSS','9':'PPPPPSPPSS','8':'PPPPPPPPPP',
+    '7':'PPPPPPHHHH','6':'PPPPPHHHHH','5':'DDDDDDDDHH','4':'HHHPPHHHHH',
+    '3':'PPPPPPHHHH','2':'PPPPPPHHHH'
+  };
+
+  var ACTION_NAME = { H:'Ber kartu', S:'Stůj', D:'Double', P:'Split' };
+  var SUITS = [
+    { ch:'♥', red:true },  // srdce
+    { ch:'♦', red:true },  // káry
+    { ch:'♠', red:false }, // piky
+    { ch:'♣', red:false }  // kříže
+  ];
+
+  // ---- stav ----
+  var mode = 'all';
+  var hand = null;      // aktuální rozdaná ruka
+  var answered = false;
+  var stats = { correct:0, total:0, streak:0, best:0 };
+
+  // ---- pomocné ----
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function pick(arr) { return arr[rand(arr.length)]; }
+
+  // dealerův index sloupce podle hodnoty karty
+  function dealerIndex(val) { return val === 'A' ? 9 : (val - 2); }
+
+  // náhodná karta zadané hodnoty; val je číslo 2..10 nebo 'A'
+  function makeCard(val, suit) {
+    var rank, num;
+    if (val === 'A') { rank = 'A'; num = 'A'; }
+    else if (val === 10) {
+      // desítková karta může být 10/J/Q/K
+      rank = pick(['10','J','Q','K']); num = 10;
+    } else { rank = String(val); num = val; }
+    return { rank: rank, val: num, suit: suit };
+  }
+
+  // dvě různé barvy
+  function twoSuits() {
+    var a = rand(4), b;
+    do { b = rand(4); } while (b === a);
+    return [SUITS[a], SUITS[b]];
+  }
+
+  // ---- generování ruky podle okruhu ----
+  function genPair() {
+    var val = pick([2,3,4,5,6,7,8,9,10,'A']);
+    var s = twoSuits();
+    var c1 = makeCard(val, s[0]);
+    var c2 = makeCard(val, s[1]);
+    var key = (val === 'A') ? 'A' : String(val);
+    return {
+      type:'pair', player:[c1,c2], key:key,
+      label:'Pár ' + (val==='A'?'A, A':(val+', '+val)),
+      table:SPLIT[key]
+    };
+  }
+
+  function genSoft() {
+    var x = 2 + rand(8);          // 2..9  → soft 13..20
+    var s = twoSuits();
+    var ace = makeCard('A', s[0]);
+    var other = makeCard(x, s[1]);
+    var total = 11 + x;
+    // eso vlevo nebo vpravo náhodně
+    var player = rand(2) ? [ace, other] : [other, ace];
+    return {
+      type:'soft', player:player, total:total,
+      label:'Měkká ' + total + ' (A,' + x + ')',
+      table:SOFT[total]
+    };
+  }
+
+  function genHard() {
+    var a, b;
+    do {
+      a = 2 + rand(9);            // 2..10
+      b = 2 + rand(9);
+    } while (a === b);            // ne pár
+    var s = twoSuits();
+    var c1 = makeCard(a, s[0]);
+    var c2 = makeCard(b, s[1]);
+    var total = a + b;
+    var key = total >= 17 ? 17 : total;
+    return {
+      type:'hard', player:[c1,c2], total:total,
+      label:'Tvrdá ' + total,
+      table:HARD[key]
+    };
+  }
+
+  function deal() {
+    var t = mode;
+    if (t === 'all') t = pick(['hard','soft','pair']);
+    var h = (t === 'pair') ? genPair() : (t === 'soft') ? genSoft() : genHard();
+
+    // dealerova karta
+    var dv = pick([2,3,4,5,6,7,8,9,10,'A']);
+    h.dealer = makeCard(dv, SUITS[rand(4)]);
+    h.dealerVal = dv;
+    h.correct = h.table.charAt(dealerIndex(dv));
+    hand = h;
+    answered = false;
+    render();
+  }
+
+  // ---- vykreslení ----
+  function cardEl(card) {
+    var d = document.createElement('div');
+    d.className = 'card' + (card.suit.red ? ' red' : '');
+    d.innerHTML =
+      '<div class="corner tl">' + card.rank + '<span>' + card.suit.ch + '</span></div>' +
+      '<div class="pip">' + card.suit.ch + '</div>' +
+      '<div class="corner br">' + card.rank + '<span>' + card.suit.ch + '</span></div>';
+    return d;
+  }
+
+  function render() {
+    var dz = document.getElementById('dealerCards');
+    var pz = document.getElementById('playerCards');
+    dz.innerHTML = '';
+    pz.innerHTML = '';
+    dz.appendChild(cardEl(hand.dealer));
+    // skrytá druhá karta dealera – jen dekorace
+    var back = document.createElement('div');
+    back.className = 'card back';
+    dz.appendChild(back);
+
+    hand.player.forEach(function (c) { pz.appendChild(cardEl(c)); });
+    document.getElementById('handLabel').textContent = hand.label;
+
+    // split jen u páru
+    var splitBtn = document.querySelector('.btn.split');
+    splitBtn.classList.toggle('hidden', hand.type !== 'pair');
+
+    // reset akčních tlačítek
+    document.querySelectorAll('.btn[data-act]').forEach(function (b) { b.disabled = false; });
+
+    var fb = document.getElementById('feedback');
+    fb.className = 'feedback idle';
+    fb.textContent = 'Zvol akci podle základní strategie.';
+    document.getElementById('nextBtn').disabled = true;
+  }
+
+  function answer(act) {
+    if (answered || !hand) return;
+    answered = true;
+    var correct = hand.correct;
+    var ok = (act === correct);
+
+    stats.total++;
+    if (ok) {
+      stats.correct++;
+      stats.streak++;
+      if (stats.streak > stats.best) stats.best = stats.streak;
+    } else {
+      stats.streak = 0;
+    }
+
+    var fb = document.getElementById('feedback');
+    if (ok) {
+      fb.className = 'feedback ok';
+      fb.textContent = '✓ Správně – ' + ACTION_NAME[correct] + '.';
+    } else {
+      fb.className = 'feedback bad';
+      fb.textContent = '✗ Špatně. Správná akce: ' + ACTION_NAME[correct] + '.';
+    }
+
+    document.querySelectorAll('.btn[data-act]').forEach(function (b) { b.disabled = true; });
+    document.getElementById('nextBtn').disabled = false;
+    document.getElementById('nextBtn').focus();
+    updateStats();
+  }
+
+  function updateStats() {
+    document.getElementById('sCorrect').textContent = stats.correct;
+    document.getElementById('sTotal').textContent = stats.total;
+    document.getElementById('sPct').textContent =
+      stats.total ? Math.round(stats.correct / stats.total * 100) + '%' : '–';
+    document.getElementById('sStreak').textContent = stats.streak;
+    document.getElementById('sBest').textContent = stats.best;
+  }
+
+  // ---- události ----
+  document.querySelectorAll('.pill').forEach(function (p) {
+    p.addEventListener('click', function () {
+      document.querySelectorAll('.pill').forEach(function (x) {
+        x.classList.remove('active'); x.setAttribute('aria-selected','false');
+      });
+      p.classList.add('active'); p.setAttribute('aria-selected','true');
+      mode = p.dataset.mode;
+      deal();
+    });
+  });
+
+  document.querySelectorAll('.btn[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () { answer(b.dataset.act); });
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', deal);
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    stats = { correct:0, total:0, streak:0, best:0 };
+    updateStats();
+  });
+
+  // klávesové zkratky
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (!answered) {
+      if (k === 'h') answer('H');
+      else if (k === 's') answer('S');
+      else if (k === 'd') answer('D');
+      else if (k === 'p' && hand && hand.type === 'pair') answer('P');
+    } else if (k === 'enter' || k === ' ') {
+      // Enter/mezerník = další ruka (nextBtn má focus, ale pro jistotu)
+    }
+  });
+
+  // start
+  updateStats();
+  deal();
+})();
+</script>
+</body>
+</html>
